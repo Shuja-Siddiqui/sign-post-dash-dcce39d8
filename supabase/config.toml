@@ -1,0 +1,28 @@
+project_id = "xzcyttshifqjpxigstxt"
+
+[functions.create-demo-users]
+verify_jwt = false
+
+[functions.get-google-maps-key]
+verify_jwt = false
+
+[functions.fetch-census-boundaries]
+verify_jwt = false
+
+[functions.backfill-territory-data]
+verify_jwt = false
+
+[functions.notification-scheduler]
+verify_jwt = false
+
+[functions.create-notification]
+verify_jwt = false
+
+[functions.send-push-notification]
+verify_jwt = false
+
+[functions.get-vapid-key]
+verify_jwt = false
+
+[functions.notify-users-push]
+verify_jwt = false
