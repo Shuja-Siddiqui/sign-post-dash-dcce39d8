@@ -14,6 +14,7 @@ import ProfileAvatar from "@/components/profile/ProfileAvatar";
 import { Profile, useAuth } from "@/hooks/useAuth";
 import { NotificationBell } from "@/components/notifications/NotificationBell";
 import { SignOrder, PropertySign, SignInventory } from "@/types/sign";
+import { useJobRates } from "@/hooks/useJobRates";
 import SignOrderForm from "./SignOrderForm";
 import OrderHistory from "./OrderHistory";
 import ActiveSigns from "./ActiveSigns";
@@ -22,6 +23,7 @@ import NewOrders from "./NewOrders";
 import SignPostDown from "./SignPostDown";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
+import DashboardHeader from "./DashboardHeader";
 
 interface AgentDashboardProps {
   user: User;
@@ -30,6 +32,7 @@ interface AgentDashboardProps {
 
 const AgentDashboard = ({ user, onLogout }: AgentDashboardProps) => {
   const { profile } = useAuth();
+  const { rates } = useJobRates();
   const [showOrderForm, setShowOrderForm] = useState(false);
   const [orderType, setOrderType] = useState<"installation" | "removal">("installation");
   const [activeTab, setActiveTab] = useState("overview");
@@ -287,10 +290,18 @@ const AgentDashboard = ({ user, onLogout }: AgentDashboardProps) => {
       const { data: userData } = await supabase.auth.getUser();
       if (!userData.user) throw new Error('User not authenticated');
 
-      // Calculate payment based on order type and priority
-      const baseRate = orderData.orderType === 'installation' ? 75 : 50;
-      const priorityMultiplier = orderData.urgency === 'urgent' ? 1.5 : 1;
-      const paymentAmount = Math.round(baseRate * priorityMultiplier);
+      // Calculate payment based on order type and priority using dynamic rates
+      const baseRate = orderData.orderType === 'installation' 
+        ? rates.installation_rate 
+        : rates.removal_rate;
+      
+      const urgentRate = orderData.orderType === 'installation'
+        ? rates.urgent_installation_rate
+        : rates.urgent_removal_rate;
+        
+      const paymentAmount = orderData.urgency === 'urgent' 
+        ? baseRate + urgentRate 
+        : baseRate;
 
       // Create deadline (3 days from now for normal, 1 day for urgent)
       const deadline = new Date();
@@ -319,34 +330,79 @@ const AgentDashboard = ({ user, onLogout }: AgentDashboardProps) => {
         }
       }
 
-      const { error } = await supabase
-        .from('available_jobs')
-        .insert({
-          agent_id: userData.user.id,
-          agent_name: user.name,
-          agent_company: user.company,
-          property_address: orderData.propertyAddress,
+      // Handle installation jobs with payment processing
+      if (orderData.orderType === 'installation') {
+        if (!orderData.paymentMethodId) {
+          throw new Error('Payment method is required for installation jobs');
+        }
+
+        const jobData = {
+          agentName: user.name,
+          agentCompany: user.company,
+          propertyAddress: orderData.propertyAddress,
           coordinates: coordinates,
-          sign_type: orderData.signType === 'for_sale' ? 'For Sale' : 'For Rent',
-          order_type: orderData.orderType,
-          number_of_posts: orderData.numberOfPosts || 1,
-          estimated_time: orderData.orderType === 'installation' ? 45 : 30,
-          payment_amount: paymentAmount,
-          priority: orderData.urgency === 'urgent' ? 'high' : 'normal',
-          deadline: deadline.toISOString(),
-          special_instructions: orderData.specialInstructions,
-          sign_placements: orderData.signPlacements || [],
-          territory_zip_codes: [zipCode],
-          riders: orderData.riders || []
+          signType: orderData.signType,
+          orderType: orderData.orderType,
+          numberOfPosts: orderData.numberOfPosts || 1,
+          estimatedTime: 45,
+          urgency: orderData.urgency,
+          scheduledDate: orderData.scheduledDate,
+          specialInstructions: orderData.specialInstructions,
+          signPlacements: orderData.signPlacements || [],
+          riders: orderData.riders || [],
+          territoryZipCodes: [zipCode],
+          deadline: deadline.toISOString()
+        };
+
+        // Process payment and create job through edge function
+        const { data, error } = await supabase.functions.invoke('create-job-payment', {
+          body: {
+            paymentMethodId: orderData.paymentMethodId,
+            amount: paymentAmount,
+            currency: 'usd',
+            jobData: jobData
+          }
         });
 
-      if (error) throw error;
+        if (error) throw error;
 
-      setShowOrderForm(false);
-      toast({
-        title: "Order Submitted!",
-        description: `Your ${orderData.orderType} request has been posted and is now available to installers in your area.`,
-      });
+        setShowOrderForm(false);
+        toast({
+          title: "Payment Successful!",
+          description: `Your installation job has been created and payment of $${paymentAmount} has been processed.`,
+        });
+        
+      } else {
+        // Handle removal jobs (no payment required)
+        const { error } = await supabase
+          .from('available_jobs')
+          .insert({
+            agent_id: userData.user.id,
+            agent_name: user.name,
+            agent_company: user.company,
+            property_address: orderData.propertyAddress,
+            coordinates: coordinates,
+            sign_type: orderData.signType === 'for_sale' ? 'For Sale' : 'For Rent',
+            order_type: orderData.orderType,
+            number_of_posts: orderData.numberOfPosts || 1,
+            estimated_time: 30,
+            payment_amount: paymentAmount,
+            priority: orderData.urgency === 'urgent' ? 'high' : 'normal',
+            deadline: deadline.toISOString(),
+            special_instructions: orderData.specialInstructions,
+            sign_placements: orderData.signPlacements || [],
+            territory_zip_codes: [zipCode],
+            riders: orderData.riders || []
+          });
+
+        if (error) throw error;
+
+        setShowOrderForm(false);
+        toast({
+          title: "Order Submitted!",
+          description: `Your ${orderData.orderType} request has been posted and is now available to installers in your area.`,
+        });
+      }
       
       // Data will automatically refresh via real-time subscriptions
     } catch (error) {
@@ -361,97 +417,11 @@ const AgentDashboard = ({ user, onLogout }: AgentDashboardProps) => {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100">
-      {/* Header */}
-      <div className="bg-white shadow-sm border-b">
-        <div className="max-w-7xl mx-auto px-4 py-4">
-          {isMobile ? (
-            /* Mobile Header Layout */
-            <div className="flex items-center justify-between">
-            <div className="flex items-center space-x-3">
-              <Avatar className="h-8 w-8">
-                <AvatarImage src={profile?.avatar_url || undefined} alt={user.name} />
-                <AvatarFallback>{user.name.charAt(0)}</AvatarFallback>
-              </Avatar>
-                <div>
-                  <h1 className="text-lg font-semibold text-gray-900">{user.name.split(' ')[0]}</h1>
-                  <p className="text-xs text-gray-600">{user.company}</p>
-                </div>
-              </div>
-              <div className="flex items-center space-x-2">
-                <NotificationBell />
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button variant="outline" size="icon">
-                      <Menu className="h-4 w-4" />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" className="w-48">
-                    <DropdownMenuItem onClick={() => setShowProfileDialog(true)}>
-                      <UserIcon className="mr-2 h-4 w-4" />
-                      <span>Profile</span>
-                    </DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => handleNewOrder("installation")}>
-                      <Plus className="mr-2 h-4 w-4" />
-                      <span>New Order</span>
-                    </DropdownMenuItem>
-                    <DropdownMenuItem onClick={onLogout}>
-                      <LogOut className="mr-2 h-4 w-4" />
-                      <span>Sign Out</span>
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              </div>
-            </div>
-          ) : (
-            /* Desktop Header Layout */
-            <div className="flex items-center justify-between">
-              <div className="flex items-center space-x-3">
-               <Avatar className="h-10 w-10">
-                <AvatarImage src={profile?.avatar_url || undefined} alt={user.name} />
-                <AvatarFallback>{user.name.charAt(0)}</AvatarFallback>
-              </Avatar>
-                <div>
-                  <h1 className="text-xl font-semibold text-gray-900">Welcome back, {user.name.split(' ')[0]}!</h1>
-                  <p className="text-sm text-gray-600">{user.company}</p>
-                </div>
-              </div>
-              <div className="flex items-center space-x-3">
-                <NotificationBell />
-                {!isMobile && (
-                  <ProfileDialog
-                    profile={profile || {
-                      id: '',
-                      user_id: user.id,
-                      name: user.name,
-                      company: user.company,
-                      phone: user.phone,
-                      role: user.role,
-                      avatar_url: null,
-                      created_at: new Date().toISOString(),
-                      updated_at: new Date().toISOString()
-                    }}
-                    onProfileUpdate={handleProfileUpdate}
-                  />
-                )}
-                <Button 
-                  onClick={() => handleNewOrder("installation")}
-                  className="bg-gradient-to-r from-orange-400 to-red-500 hover:from-orange-500 hover:to-red-600 text-white"
-                >
-                  <Plus className="w-4 h-4 mr-2" />
-                  New Order
-                </Button>
-                <Button 
-                  onClick={onLogout}
-                  variant="outline"
-                  className="border-gray-300 text-gray-700 hover:bg-gray-50"
-                >
-                  Sign Out
-                </Button>
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
+      <DashboardHeader 
+        user={user} 
+        onLogout={onLogout} 
+        onNewOrder={() => handleNewOrder("installation")}
+      />
 
       <div className="max-w-7xl mx-auto px-4 py-6">
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">

@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { User } from "@/types/auth";
+import CardsPaymentMethods from "@/components/accounts/CardsPaymentMethods";
 
 interface Installer {
   user_id: string;
@@ -39,6 +40,7 @@ const PaymentManagement = ({ user }: PaymentManagementProps) => {
   const [selectedInstaller, setSelectedInstaller] = useState<Installer | null>(null);
   const [completedJobs, setCompletedJobs] = useState<CompletedJob[]>([]);
   const [selectedJobs, setSelectedJobs] = useState<string[]>([]);
+  const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const { toast } = useToast();
 
@@ -159,51 +161,44 @@ const PaymentManagement = ({ user }: PaymentManagementProps) => {
   }, 0);
 
   const processPayment = async () => {
-    if (!selectedInstaller || selectedJobs.length === 0) return;
+    if (!selectedInstaller || selectedJobs.length === 0 || !selectedPaymentMethod) return;
 
     setLoading(true);
     try {
-      // Create payment record
-      const { data: payment, error: paymentError } = await supabase
-        .from("payments")
-        .insert({
-          installer_id: selectedInstaller.user_id,
-          total_amount: totalAmount,
-          job_count: selectedJobs.length,
-          created_by: user.id,
-          notes: `Payment for ${selectedJobs.length} completed jobs`
-        })
-        .select()
-        .single();
-
-      if (paymentError) throw paymentError;
-
-      // Update jobs as paid
-      const { error: updateError } = await supabase
-        .from("accepted_jobs")
-        .update({ 
-          paid: true, 
-          payment_id: payment.id 
-        })
-        .in("id", selectedJobs);
-
-      if (updateError) throw updateError;
-
-      toast({
-        title: "Success",
-        description: `Payment of $${totalAmount} processed for ${selectedInstaller.name}`,
+      // Process admin payment to installer
+      const { data, error } = await supabase.functions.invoke('process-admin-installer-payment', {
+        body: {
+          adminUserId: user.id,
+          paymentMethodId: selectedPaymentMethod,
+          installerUserId: selectedInstaller.user_id,
+          jobIds: selectedJobs,
+          totalAmount: totalAmount
+        }
       });
 
-      // Refresh the jobs list
+      if (error) throw error;
+
+      if (!data.success) {
+        throw new Error(data.error || "Payment processing failed");
+      }
+
+      toast({
+        title: "Payment Successful",
+        description: `$${totalAmount} charged and transferred to ${selectedInstaller.name}'s account for ${selectedJobs.length} jobs`,
+      });
+
+      // Refresh the jobs list to show updated paid status
       setCompletedJobs(completedJobs.map(job => 
         selectedJobs.includes(job.id) ? { ...job, paid: true } : job
       ));
       setSelectedJobs([]);
+      setSelectedPaymentMethod(null);
 
     } catch (error: any) {
+      console.error("Payment error:", error);
       toast({
-        title: "Error",
-        description: error.message || "Failed to process payment",
+        title: "Payment Failed",
+        description: error.message || "Failed to process payment. Please check if installer has completed account setup.",
         variant: "destructive",
       });
     } finally {
@@ -416,42 +411,68 @@ const PaymentManagement = ({ user }: PaymentManagementProps) => {
                 </div>
               </>
             )}
-            
-            {/* Payment Summary */}
+
+            {/* Payment Method Selection */}
             {selectedInstaller && selectedJobs.length > 0 && (
-              <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3 md:gap-4 p-3 md:p-4 bg-muted rounded-lg">
-                <div className="text-sm md:text-lg font-semibold">
-                  <span className="md:hidden">Pay ${totalAmount} to {selectedInstaller.name.split(' ')[0]}</span>
-                  <span className="hidden md:inline">Pay ${totalAmount} to {selectedInstaller.name} for {selectedJobs.length} jobs</span>
-                  <div className="md:hidden text-xs text-muted-foreground mt-1">
-                    {selectedJobs.length} jobs selected
+              <div className="space-y-4">
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="text-base">Select Payment Method</CardTitle>
+                    <p className="text-sm text-muted-foreground">
+                      Choose which payment method to charge for this payout
+                    </p>
+                  </CardHeader>
+                  <CardContent>
+                    <CardsPaymentMethods
+                      userId={user.id}
+                      onCardSelect={setSelectedPaymentMethod}
+                      selectedCard={selectedPaymentMethod}
+                      showSelection={true}
+                    />
+                  </CardContent>
+                </Card>
+
+                {/* Payment Summary */}
+                <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3 md:gap-4 p-3 md:p-4 bg-muted rounded-lg">
+                  <div className="text-sm md:text-lg font-semibold">
+                    <span className="md:hidden">Pay ${totalAmount} to {selectedInstaller.name.split(' ')[0]}</span>
+                    <span className="hidden md:inline">Pay ${totalAmount} to {selectedInstaller.name} for {selectedJobs.length} jobs</span>
+                    <div className="md:hidden text-xs text-muted-foreground mt-1">
+                      {selectedJobs.length} jobs selected
+                    </div>
                   </div>
-                </div>
-                <AlertDialog>
-                  <AlertDialogTrigger asChild>
-                    <Button size="sm" className="md:size-lg w-full md:w-auto">Pay Now</Button>
-                  </AlertDialogTrigger>
-                  <AlertDialogContent className="max-w-sm md:max-w-lg">
-                    <AlertDialogHeader>
-                      <AlertDialogTitle className="text-base md:text-lg">Confirm Payment</AlertDialogTitle>
-                      <AlertDialogDescription className="text-sm">
-                        Are you sure you want to process a payment of ${totalAmount} to {selectedInstaller.name} for {selectedJobs.length} completed jobs?
-                        <br /><br />
-                        This action cannot be undone.
-                      </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter className="flex-col md:flex-row gap-2">
-                      <AlertDialogCancel className="w-full md:w-auto">Cancel</AlertDialogCancel>
-                      <AlertDialogAction 
-                        onClick={processPayment}
-                        disabled={loading}
-                        className="w-full md:w-auto"
+                  <AlertDialog>
+                    <AlertDialogTrigger asChild>
+                      <Button 
+                        size="sm" 
+                        className="md:size-lg w-full md:w-auto" 
+                        disabled={!selectedPaymentMethod}
                       >
-                        {loading ? "Processing..." : "Proceed to Pay"}
-                      </AlertDialogAction>
-                    </AlertDialogFooter>
-                  </AlertDialogContent>
-                </AlertDialog>
+                        Pay Now
+                      </Button>
+                    </AlertDialogTrigger>
+                    <AlertDialogContent className="max-w-sm md:max-w-lg">
+                      <AlertDialogHeader>
+                        <AlertDialogTitle className="text-base md:text-lg">Confirm Payment</AlertDialogTitle>
+                        <AlertDialogDescription className="text-sm">
+                          Are you sure you want to process a payment of ${totalAmount} to {selectedInstaller.name} for {selectedJobs.length} completed jobs?
+                          <br /><br />
+                          This action cannot be undone.
+                        </AlertDialogDescription>
+                      </AlertDialogHeader>
+                      <AlertDialogFooter>
+                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogAction 
+                          onClick={processPayment}
+                          disabled={loading}
+                          className="w-full md:w-auto"
+                        >
+                          {loading ? "Processing..." : `Pay $${totalAmount}`}
+                        </AlertDialogAction>
+                      </AlertDialogFooter>
+                    </AlertDialogContent>
+                  </AlertDialog>
+                </div>
               </div>
             )}
           </div>

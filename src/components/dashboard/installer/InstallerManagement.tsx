@@ -10,8 +10,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Switch } from '@/components/ui/switch';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
-import { User, Shield, ShieldCheck, Trash2, Eye, TrendingUp, TrendingDown, AlertTriangle, Edit, Check, X, DollarSign, Search } from 'lucide-react';
+import { User, Shield, ShieldCheck, Trash2, Eye, TrendingUp, TrendingDown, AlertTriangle, Edit, Check, X, DollarSign, Search, Clock } from 'lucide-react';
 import { useIsMobile } from '@/hooks/use-mobile';
+import { InstallerRequestsModal } from './InstallerRequestsModal';
 
 
 interface Installer {
@@ -56,13 +57,31 @@ const InstallerManagement = () => {
   const [editingRateId, setEditingRateId] = useState<string | null>(null);
   const [tempRate, setTempRate] = useState<number>(0);
   const [loading, setLoading] = useState(true);
+  const [showRequestsModal, setShowRequestsModal] = useState(false);
+  const [pendingRequestCount, setPendingRequestCount] = useState(0);
   const { toast } = useToast();
   const isMobile = useIsMobile();
 
   useEffect(() => {
     fetchInstallers();
     fetchTierSuggestions();
+    fetchPendingRequestCount();
   }, []);
+
+  const fetchPendingRequestCount = async () => {
+    try {
+      const { count, error } = await supabase
+        .from('profiles')
+        .select('*', { count: 'exact', head: true })
+        .eq('role', 'installer')
+        .eq('is_active', false);
+
+      if (error) throw error;
+      setPendingRequestCount(count || 0);
+    } catch (error) {
+      console.error('Error fetching pending request count:', error);
+    }
+  };
 
   const handleSearch = (query: string) => {
     setSearchQuery(query);
@@ -339,15 +358,30 @@ const InstallerManagement = () => {
       </div>
 
       <div className="space-y-6">
-        {/* Search Filter */}
-        <div className={`relative ${isMobile ? 'w-full' : 'max-w-md'}`}>
-          <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-4 w-4" />
-          <Input
-            placeholder={isMobile ? "Search installers..." : "Search installers by name, company, or phone..."}
-            value={searchQuery}
-            onChange={(e) => handleSearch(e.target.value)}
-            className="pl-10"
-          />
+        {/* Search Filter with Requests Button */}
+        <div className={`flex items-center gap-3 ${isMobile ? 'flex-col' : 'flex-row'}`}>
+          <div className={`relative ${isMobile ? 'w-full' : 'flex-1 max-w-md'}`}>
+            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-4 w-4" />
+            <Input
+              placeholder={isMobile ? "Search installers..." : "Search installers by name, company, or phone..."}
+              value={searchQuery}
+              onChange={(e) => handleSearch(e.target.value)}
+              className="pl-10"
+            />
+          </div>
+          <Button
+            onClick={() => setShowRequestsModal(true)}
+            variant="outline"
+            className="flex items-center gap-2 flex-shrink-0"
+          >
+            <Clock className="h-4 w-4" />
+            Requests
+            {pendingRequestCount > 0 && (
+              <Badge variant="destructive" className="ml-1">
+                {pendingRequestCount}
+              </Badge>
+            )}
+          </Button>
         </div>
 
         <div className="grid gap-6">
@@ -831,6 +865,12 @@ const InstallerManagement = () => {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      {/* Installer Requests Modal */}
+      <InstallerRequestsModal
+        isOpen={showRequestsModal}
+        onClose={() => setShowRequestsModal(false)}
+        onRequestProcessed={fetchPendingRequestCount}
+      />
     </div>
   );
 };

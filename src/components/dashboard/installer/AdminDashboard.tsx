@@ -25,6 +25,7 @@ import AdminTerritoryManager from "../../territory/AdminTerritoryManager";
 import AdminPerformanceDashboard from "./AdminPerformanceDashboard";
 import PaymentManagement from "@/components/payments/PaymentManagement";
 import InstallerManagement from "./InstallerManagement";
+import DashboardHeader from "../DashboardHeader";
 
 interface AdminDashboardProps {
   user: User;

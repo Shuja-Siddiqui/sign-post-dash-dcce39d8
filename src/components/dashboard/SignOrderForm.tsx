@@ -12,13 +12,15 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Badge } from "@/components/ui/badge"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
-import { X, Calendar, FileText, MapPin, Info, Crown } from "lucide-react"
+import { X, Calendar, FileText, MapPin, Info, Crown, CreditCard } from "lucide-react"
 import { supabase } from "@/integrations/supabase/client"
 import { useAuth } from "@/hooks/useAuth"
 
 import PropertyLayoutSelector from "./PropertyLayoutSelector"
 import LocationPicker from "@/components/maps/LocationPicker"
 import { RiderDropdown } from "@/components/ui/rider-dropdown"
+import { useJobRates } from "@/hooks/useJobRates"
+import CardsPaymentMethods from "@/components/accounts/CardsPaymentMethods"
 
 interface SignOrderFormProps {
   onSubmit: (orderData: any) => void
@@ -28,6 +30,7 @@ interface SignOrderFormProps {
 
 const SignOrderForm = ({ onSubmit, onCancel, orderType = "installation" }: SignOrderFormProps) => {
   const { user, profile } = useAuth()
+  const { rates, loading: loadingRates } = useJobRates()
   const [formData, setFormData] = useState({
     propertyAddress: "",
     coordinates: null as { lat: number; lng: number } | null,
@@ -42,6 +45,7 @@ const SignOrderForm = ({ onSubmit, onCancel, orderType = "installation" }: SignO
     originalJobId: "" as string,
     riders: [] as string[],
     requiresGeocoding: false, // New field for manual address entry
+    territoryZipCodes: [] as string[],
   })
 
   const [activeSigns, setActiveSigns] = useState<any[]>([])
@@ -49,6 +53,7 @@ const SignOrderForm = ({ onSubmit, onCancel, orderType = "installation" }: SignO
   const [removalMethod, setRemovalMethod] = useState<"existing" | "manual">("existing")
   const [installationMethod, setInstallationMethod] = useState<"map" | "manual">("map")
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<string | null>(null)
 
   // Fetch active signs for removal selection
   useEffect(() => {
@@ -110,16 +115,17 @@ const SignOrderForm = ({ onSubmit, onCancel, orderType = "installation" }: SignO
   const handleActiveSignSelect = (signId: string) => {
     const selectedSign = activeSigns.find((sign) => sign.id === signId)
     if (selectedSign) {
-      setFormData((prev) => ({
-        ...prev,
-        selectedActiveSign: selectedSign,
-        propertyAddress: selectedSign.property_address,
-        coordinates: selectedSign.coordinates,
-        signType: selectedSign.sign_type.toLowerCase().replace(" ", "_") as "for_sale" | "for_rent",
-        originalJobId: selectedSign.id,
-        specialInstructions:
-          `ORIGINAL_JOB_ID:${selectedSign.id}` + (prev.specialInstructions ? ` ${prev.specialInstructions}` : ""),
-      }))
+                      const zipCode = extractZipCode(selectedSign.property_address)
+                      setFormData((prev) => ({
+                        ...prev,
+                        selectedActiveSign: selectedSign,
+                        propertyAddress: selectedSign.property_address,
+                        coordinates: selectedSign.coordinates,
+                        signType: selectedSign.sign_type.replace(" ", "_") as "for_sale" | "for_rent",
+                        originalJobId: selectedSign.id,
+                        specialInstructions: `${prev.specialInstructions}\nORIGINAL_JOB_ID:${selectedSign.id}`.trim(),
+                        territoryZipCodes: zipCode ? [zipCode] : [],
+                      }))
     }
   }
 
@@ -161,16 +167,22 @@ const SignOrderForm = ({ onSubmit, onCancel, orderType = "installation" }: SignO
       return
     }
 
+    // Validate payment method selection for installation jobs
+    if (formData.orderType === "installation" && !selectedPaymentMethod) {
+      alert("Please select a payment method")
+      return
+    }
+
     try {
       setIsSubmitting(true)
 
-      const submissionData = { ...formData }
-
-      if (formData.orderType === "installation" && installationMethod === "manual" && !formData.coordinates) {
-        // For manual entry, submit without coordinates and flag for backend geocoding
-        submissionData.coordinates = null
-        submissionData.requiresGeocoding = true
-        console.log("[v0] Manual address entry - flagging for backend geocoding:", formData.propertyAddress)
+      const submissionData = {
+        ...formData,
+        agentName: profile?.name || "Unknown Agent",
+        agentCompany: profile?.company || "",
+        estimatedTime: formData.numberOfPosts * 15 + (formData.signType === "for_rent" ? 10 : 0),
+        paymentMethodId: selectedPaymentMethod,
+        deadline: new Date(Date.now() + 24 * 60 * 60 * 1000), // 24 hours from now
       }
 
       await onSubmit(submissionData)
@@ -207,11 +219,22 @@ const SignOrderForm = ({ onSubmit, onCancel, orderType = "installation" }: SignO
     })
   }
 
+  // Extract zip code from address
+  const extractZipCode = (address: string): string | null => {
+    // Regex to match 5-digit zip code, handles various address formats
+    // Looks for 5 digits that are NOT at the beginning of the address (to avoid street numbers)
+    const zipRegex = /\b(?!^\d+\b)\d{5}(?:\b|(?=\s*,\s*USA))/
+    const match = address.match(zipRegex)
+    return match ? match[0] : null
+  }
+
   const handleLocationSelect = (location: { address: string; coordinates: { lat: number; lng: number } }) => {
+    const zipCode = extractZipCode(location.address)
     setFormData((prev) => ({
       ...prev,
       propertyAddress: location.address,
       coordinates: location.coordinates,
+      territoryZipCodes: zipCode ? [zipCode] : [],
     }))
   }
 
@@ -372,9 +395,12 @@ const SignOrderForm = ({ onSubmit, onCancel, orderType = "installation" }: SignO
                   type="text"
                   value={formData.propertyAddress}
                   onChange={(e) => {
+                    const newAddress = e.target.value
+                    const zipCode = extractZipCode(newAddress)
                     setFormData((prev) => ({
                       ...prev,
-                      propertyAddress: e.target.value,
+                      propertyAddress: newAddress,
+                      territoryZipCodes: zipCode ? [zipCode] : [],
                       coordinates: null, // Clear coordinates for manual entry
                       requiresGeocoding: true, // Set geocoding flag when manually entering address
                     }))
@@ -383,6 +409,12 @@ const SignOrderForm = ({ onSubmit, onCancel, orderType = "installation" }: SignO
                   className="w-full"
                   required
                 />
+                {formData.territoryZipCodes.length > 0 && (
+                  <div className="mt-2 flex items-center space-x-2">
+                    <span className="text-sm text-gray-600">Detected ZIP Code:</span>
+                    <Badge variant="outline">{formData.territoryZipCodes[0]}</Badge>
+                  </div>
+                )}
                 <div className="p-3 bg-blue-50 border border-blue-200 rounded-lg">
                   <p className="text-blue-800 text-sm">
                     💡 <strong>Tip:</strong> For best results, include the complete address with city, state, and ZIP
@@ -524,7 +556,17 @@ const SignOrderForm = ({ onSubmit, onCancel, orderType = "installation" }: SignO
                       Urgent Priority
                     </Label>
                   </div>
-                  <span className="text-sm text-red-600 font-semibold">+$25 Premium</span>
+                  <div className="text-right">
+                    {loadingRates ? (
+                      <span className="text-sm text-gray-500">Loading...</span>
+                    ) : (
+                       <span className="text-sm text-red-600 font-semibold">
+                         ${formData.orderType === "installation" 
+                           ? rates.installation_rate + rates.urgent_installation_rate 
+                           : rates.removal_rate + rates.urgent_removal_rate}
+                       </span>
+                    )}
+                  </div>
                 </div>
                 <div
                   className={`flex items-center justify-between p-3 border rounded-lg ${
@@ -540,11 +582,13 @@ const SignOrderForm = ({ onSubmit, onCancel, orderType = "installation" }: SignO
                       Normal Priority
                     </Label>
                   </div>
-                  <span
-                    className={`text-sm ${isWithin48Hours(formData.scheduledDate) ? "text-gray-400" : "text-gray-500"}`}
-                  >
-                    {isWithin48Hours(formData.scheduledDate) ? "Not available for urgent dates" : "Standard Rate"}
-                  </span>
+                  <div className="text-right">
+                    <span
+                      className={`text-sm ${isWithin48Hours(formData.scheduledDate) ? "text-gray-400" : "text-gray-500"}`}
+                    >
+                       {isWithin48Hours(formData.scheduledDate) ? "Not available for urgent dates" : loadingRates ? "Loading..." : `$${formData.orderType === "installation" ? rates.installation_rate : rates.removal_rate}`}
+                    </span>
+                  </div>
                 </div>
               </RadioGroup>
             </div>
@@ -624,15 +668,57 @@ const SignOrderForm = ({ onSubmit, onCancel, orderType = "installation" }: SignO
               />
             </div>
 
+            {/* Payment Method Selection (only for installation jobs) */}
+            {formData.orderType === "installation" && (
+              <div className="space-y-3">
+                <Label className="text-base font-medium flex items-center">
+                  <CreditCard className="w-4 h-4 mr-2" />
+                  Payment Method
+                </Label>
+                <div className="p-4 border rounded-lg bg-gray-50">
+                  <div className="mb-4">
+                    <div className="flex justify-between items-center">
+                      <span className="text-sm font-medium">Total Amount:</span>
+                      <span className="text-lg font-bold text-primary">
+                        ${loadingRates ? "..." : (formData.urgency === "urgent" 
+                          ? rates.installation_rate + rates.urgent_installation_rate 
+                          : rates.installation_rate)}
+                      </span>
+                    </div>
+                    <p className="text-xs text-gray-600 mt-1">
+                      Payment will be charged upon job submission
+                    </p>
+                  </div>
+                  
+                  {user?.id && (
+                    <CardsPaymentMethods 
+                      userId={user.id}
+                      onCardSelect={setSelectedPaymentMethod}
+                      selectedCard={selectedPaymentMethod}
+                      showSelection={true}
+                    />
+                  )}
+                </div>
+                
+                {!selectedPaymentMethod && (
+                  <div className="p-3 bg-yellow-50 border border-yellow-200 rounded-lg">
+                    <p className="text-yellow-800 text-sm">
+                      ⚠️ Please select a payment method to continue
+                    </p>
+                  </div>
+                )}
+              </div>
+            )}
+
             {/* Form Actions */}
             <div className="flex space-x-3 pt-4">
               <Button
                 type="submit"
-                disabled={isSubmitting}
+                disabled={isSubmitting || (formData.orderType === "installation" && !selectedPaymentMethod)}
                 className="flex-1 bg-gradient-to-r from-orange-400 to-red-500 hover:from-orange-500 hover:to-red-600 text-white disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {isSubmitting
-                  ? "Submitting..."
+                  ? "Processing Payment..."
                   : `Submit ${formData.orderType === "installation" ? "Installation" : "Removal"} Request`}
               </Button>
               <Button

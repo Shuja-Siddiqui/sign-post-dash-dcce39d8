@@ -100,13 +100,6 @@ const Index = () => {
                 Create Account
               </Button>
               <Button 
-                onClick={handleCreateDemoUsers}
-                variant="secondary" 
-                className="w-full py-2 text-sm"
-              >
-                Create Demo Users
-              </Button>
-              <Button 
                 onClick={() => window.location.href = '/feature-planning'}
                 variant="outline" 
                 className="w-full py-2 text-sm border-orange-200 text-orange-700 hover:bg-orange-50"

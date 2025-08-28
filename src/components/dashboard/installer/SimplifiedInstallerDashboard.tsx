@@ -28,6 +28,8 @@ import ProfileDialog from "@/components/profile/ProfileDialog";
 import { Profile, useAuth } from "@/hooks/useAuth";
 import { NotificationBell } from "@/components/notifications/NotificationBell";
 import { RemovalRequests } from "./RemovalRequests";
+import DashboardHeader from "../DashboardHeader";
+import InstallerPayoutDashboard from "../../installer/InstallerPayoutDashboard";
 
 
 interface DashboardProps {
@@ -250,103 +252,22 @@ const SimplifiedInstallerDashboard = ({ user, onLogout }: DashboardProps) => {
     { value: "route", label: "Route Optimizer" },
     { value: "post-up", label: "Post Up Requests" },
     { value: "post-down", label: "Post Down Requests" },
-    { value: "done", label: "Done Jobs" }
+    { value: "done", label: "Done Jobs" },
+    { value: "payouts", label: "Payouts" }
   ];
 
   return (
     <div className="min-h-screen bg-background">
-      {/* Header */}
-      <div className="bg-card border-b border-border">
-        <div className="max-w-7xl mx-auto px-4 py-4">
-          {isMobile ? (
-            /* Mobile Header Layout */
-            <div className="flex items-center justify-between">
-              <div className="flex items-center space-x-3">
-                <Avatar className="h-8 w-8">
-                  <AvatarImage src={profile?.avatar_url || undefined} alt={user.name} />
-                  <AvatarFallback>{user.name.charAt(0)}</AvatarFallback>
-                </Avatar>
-                <div>
-                  <h1 className="text-lg font-semibold text-foreground">{user.name.split(' ')[0]}</h1>
-                  <p className="text-xs text-muted-foreground">Installer</p>
-                </div>
-              </div>
-              <div className="flex items-center space-x-2">
-                <NotificationBell />
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button variant="outline" size="icon">
-                      <Menu className="h-4 w-4" />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" className="w-48">
-                    <DropdownMenuItem onClick={() => setShowProfileDialog(true)}>
-                      <UserIcon className="mr-2 h-4 w-4" />
-                      <span>Profile</span>
-                    </DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => setShowPerformanceModal(true)}>
-                      <BarChart3 className="mr-2 h-4 w-4" />
-                      <span>Performance</span>
-                    </DropdownMenuItem>
-                    <DropdownMenuItem onClick={onLogout}>
-                      <LogOut className="mr-2 h-4 w-4" />
-                      <span>Sign Out</span>
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              </div>
-            </div>
-          ) : (
-            /* Desktop Header Layout */
-            <div className="flex items-center justify-between">
-              <div>
-                <h1 className="text-xl sm:text-2xl font-bold text-foreground">SignPostDash Installer</h1>
-                <p className="text-muted-foreground">Welcome back, {user.name}</p>
-              </div>
-              <div className="flex items-center space-x-2">
-                <NotificationBell />
-                <ProfileDialog
-                  profile={profile || {
-                    id: '',
-                    user_id: user.id,
-                    name: user.name,
-                    company: user.company,
-                    phone: user.phone,
-                    role: user.role,
-                    avatar_url: null,
-                    created_at: new Date().toISOString(),
-                    updated_at: new Date().toISOString()
-                  }}
-                  onProfileUpdate={handleProfileUpdate}
-                />
-                <Button variant="outline" onClick={onLogout}>
-                  Sign Out
-                </Button>
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
+      <DashboardHeader 
+        user={{
+          id: user.id,
+          name: user.name,
+          company: "Installer"
+        }} 
+        onLogout={onLogout} 
+        title="SignPostDash Installer"
+      />
 
-      {/* Profile Dialog for Mobile */}
-      {showProfileDialog && (
-        <ProfileDialog
-          open={showProfileDialog}
-          onOpenChange={setShowProfileDialog}
-          profile={profile || {
-            id: '',
-            user_id: user.id,
-            name: user.name,
-            company: user.company,
-            phone: user.phone,
-            role: user.role,
-            avatar_url: null,
-            created_at: new Date().toISOString(),
-            updated_at: new Date().toISOString()
-          }}
-          onProfileUpdate={handleProfileUpdate}
-        />
-      )}
 
       {/* Performance Modal for Mobile */}
       {isMobile && showPerformanceModal && (
@@ -613,18 +534,20 @@ const SimplifiedInstallerDashboard = ({ user, onLogout }: DashboardProps) => {
               )}
               {activeTab === "post-down" && <RemovalRequests />}
               {activeTab === "done" && <DoneJobs />}
+              {activeTab === "payouts" && <InstallerPayoutDashboard userId={user.id} />}
             </div>
           </div>
         ) : (
           /* Desktop: Original Tabs */
           <Tabs defaultValue="today" className="w-full">
-            <TabsList className="grid w-full grid-cols-6">
+            <TabsList className="grid w-full grid-cols-7">
               <TabsTrigger value="today">Today's Schedule</TabsTrigger>
               <TabsTrigger value="upcoming">Upcoming Jobs</TabsTrigger>
               <TabsTrigger value="route">Route Optimizer</TabsTrigger>
               <TabsTrigger value="opportunities">Post Up Requests</TabsTrigger>
               <TabsTrigger value="removals">Post Down Requests</TabsTrigger>
               <TabsTrigger value="done">Done Jobs</TabsTrigger>
+              <TabsTrigger value="payouts">Payouts</TabsTrigger>
             </TabsList>
 
             <TabsContent value="today" className="space-y-4">
@@ -651,6 +574,10 @@ const SimplifiedInstallerDashboard = ({ user, onLogout }: DashboardProps) => {
 
             <TabsContent value="done" className="space-y-4">
               <DoneJobs />
+            </TabsContent>
+
+            <TabsContent value="payouts" className="space-y-4">
+              <InstallerPayoutDashboard userId={user.id} />
             </TabsContent>
           </Tabs>
         )}

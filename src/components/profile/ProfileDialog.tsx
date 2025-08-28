@@ -13,6 +13,8 @@ import InstallerTerritoryManagement from './InstallerTerritoryManagement';
 import ProfileAvatar from './ProfileAvatar';
 import SubscriptionTab from '../subscription/SubscriptionTab';
 import { WebPushSettings } from '../notifications/WebPushSettings';
+import AccountsSection from '../accounts/AccountsSection';
+import JobRateSettings from '../admin/JobRateSettings';
 
 interface ProfileDialogProps {
   profile: Profile;
@@ -128,24 +130,25 @@ const ProfileDialog = ({ profile, onProfileUpdate, open, onOpenChange, showTrigg
           </Button>
         </DialogTrigger>
       )}
-      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+      <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto w-[95vw] sm:w-full">
         <DialogHeader>
           <DialogTitle>Manage Profile</DialogTitle>
         </DialogHeader>
 
         <Tabs defaultValue="profile" className="w-full">
           <TabsList className={`grid w-full ${
-            profile.role === 'installer' ? 'grid-cols-3' : 
-            profile.role === 'agent' ? 'grid-cols-3' : 
-            'grid-cols-2'
+            profile.role === 'installer' ? 'grid-cols-2 md:grid-cols-4' : 
+            profile.role === 'agent' ? 'grid-cols-2 md:grid-cols-4' : 
+            'grid-cols-3'
           }`}>
-            <TabsTrigger value="profile">Profile Settings</TabsTrigger>
-            <TabsTrigger value="settings">Settings</TabsTrigger>
+            <TabsTrigger value="profile" className="text-xs sm:text-sm">Profile Settings</TabsTrigger>
+            <TabsTrigger value="settings" className="text-xs sm:text-sm">Settings</TabsTrigger>
+            <TabsTrigger value="accounts" className="text-xs sm:text-sm">Accounts</TabsTrigger>
             {profile.role === 'installer' && (
-              <TabsTrigger value="territory">Territory Management</TabsTrigger>
+              <TabsTrigger value="territory" className="text-xs sm:text-sm">Territory</TabsTrigger>
             )}
             {profile.role === 'agent' && (
-              <TabsTrigger value="subscription">Subscription</TabsTrigger>
+              <TabsTrigger value="subscription" className="text-xs sm:text-sm">Subscription</TabsTrigger>
             )}
           </TabsList>
 
@@ -275,7 +278,18 @@ const ProfileDialog = ({ profile, onProfileUpdate, open, onOpenChange, showTrigg
                 <h3 className="text-lg font-medium mb-4">Notification Settings</h3>
                 <WebPushSettings />
               </div>
+              
+              {profile.role === 'admin' && (
+                <div>
+                  <h3 className="text-lg font-medium mb-4">Job Rate Settings</h3>
+                  <JobRateSettings userId={profile.user_id} />
+                </div>
+              )}
             </div>
+          </TabsContent>
+
+          <TabsContent value="accounts" className="space-y-4">
+            <AccountsSection profile={profile} />
           </TabsContent>
 
           {profile.role === 'installer' && (

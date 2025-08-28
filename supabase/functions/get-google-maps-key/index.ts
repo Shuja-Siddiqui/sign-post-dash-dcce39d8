@@ -46,13 +46,21 @@ serve(async (req) => {
       );
     }
 
-    // Get the Google Maps API key from secrets
-    const googleMapsApiKey = Deno.env.get('Maps Platform API Key');
+    // Get the Google Maps API key from secrets (try multiple secret names)
+    const googleMapsApiKey = Deno.env.get('GOOGLE_MAPS_API_KEY') || 
+                              Deno.env.get('MAPS_PLATFORM_API_KEY') || 
+                              Deno.env.get('Maps Platform API Key');
+    
+    console.log('Available env keys:', Object.keys(Deno.env.toObject()));
+    console.log('API key found:', googleMapsApiKey ? 'Yes' : 'No');
     
     if (!googleMapsApiKey) {
-      // API key not configured
+      console.error('Google Maps API key not found in any expected secret names');
       return new Response(
-        JSON.stringify({ error: 'Google Maps API key not configured' }),
+        JSON.stringify({ 
+          error: 'Google Maps API key not configured',
+          availableKeys: Object.keys(Deno.env.toObject()).filter(key => key.toLowerCase().includes('maps') || key.toLowerCase().includes('google'))
+        }),
         { 
           status: 500, 
           headers: { ...corsHeaders, 'Content-Type': 'application/json' } 

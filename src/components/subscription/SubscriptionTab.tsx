@@ -9,10 +9,12 @@ import { format } from "date-fns";
 
 interface Subscription {
   id: string;
-  amount: number;
-  status: string;
-  subscription_start: string;
-  subscription_end: string;
+  agent_id: string;
+  stripe_subscription_id: string | null;
+  stripe_customer_id: string | null;
+  price_id: string | null;
+  status: string | null;
+  current_period_end: string | null;
   created_at: string;
 }
 
@@ -33,7 +35,7 @@ const SubscriptionTab = ({ userId, currentTier }: SubscriptionTabProps) => {
   const fetchSubscriptions = async () => {
     try {
       const { data, error } = await supabase
-        .from('agent_subscriptions')
+        .from('subscription_records')
         .select('*')
         .eq('agent_id', userId)
         .order('created_at', { ascending: false });
@@ -53,13 +55,11 @@ const SubscriptionTab = ({ userId, currentTier }: SubscriptionTabProps) => {
       subscriptionEnd.setMonth(subscriptionEnd.getMonth() + 1);
 
       const { error: subscriptionError } = await supabase
-        .from('agent_subscriptions')
+        .from('subscription_records')
         .insert({
           agent_id: userId,
-          amount: 500, // $5.00
           status: 'active',
-          subscription_start: new Date().toISOString(),
-          subscription_end: subscriptionEnd.toISOString()
+          current_period_end: subscriptionEnd.toISOString()
         });
 
       if (subscriptionError) throw subscriptionError;
@@ -79,7 +79,7 @@ const SubscriptionTab = ({ userId, currentTier }: SubscriptionTabProps) => {
           type: 'subscription_activated',
           title: 'Premium Subscription Activated',
           message: 'Welcome to premium! Your subscription is now active and will renew monthly.',
-          data: { subscription_end: subscriptionEnd.toISOString() }
+          data: { current_period_end: subscriptionEnd.toISOString() }
         }
       });
 
@@ -121,11 +121,11 @@ const SubscriptionTab = ({ userId, currentTier }: SubscriptionTabProps) => {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          {isPremium && activeSubscription && (
+          {isPremium && activeSubscription && activeSubscription.current_period_end && (
             <div className="flex items-center gap-4 text-sm text-muted-foreground">
               <div className="flex items-center gap-1">
                 <Calendar size={16} />
-                <span>Expires: {format(new Date(activeSubscription.subscription_end), 'MMM dd, yyyy')}</span>
+                <span>Expires: {format(new Date(activeSubscription.current_period_end), 'MMM dd, yyyy')}</span>
               </div>
               <Badge variant="default" className="bg-green-100 text-green-800">Active</Badge>
             </div>
@@ -180,16 +180,19 @@ const SubscriptionTab = ({ userId, currentTier }: SubscriptionTabProps) => {
                 <div key={subscription.id} className="flex items-center justify-between p-3 border rounded-lg">
                   <div>
                     <div className="flex items-center gap-2">
-                      <span className="font-medium">${(subscription.amount / 100).toFixed(2)}</span>
+                      <span className="font-medium">$5.00</span>
                       <Badge 
                         variant={subscription.status === 'active' ? 'default' : 'secondary'}
                         className={subscription.status === 'active' ? 'bg-green-100 text-green-800' : ''}
                       >
-                        {subscription.status}
+                        {subscription.status || 'Unknown'}
                       </Badge>
                     </div>
                     <div className="text-sm text-muted-foreground">
-                      {format(new Date(subscription.subscription_start), 'MMM dd, yyyy')} - {format(new Date(subscription.subscription_end), 'MMM dd, yyyy')}
+                      {subscription.current_period_end 
+                        ? `Started: ${format(new Date(subscription.created_at), 'MMM dd, yyyy')} - Expires: ${format(new Date(subscription.current_period_end), 'MMM dd, yyyy')}`
+                        : `Started: ${format(new Date(subscription.created_at), 'MMM dd, yyyy')}`
+                      }
                     </div>
                   </div>
                   <div className="text-sm text-muted-foreground">

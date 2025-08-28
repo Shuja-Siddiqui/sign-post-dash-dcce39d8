@@ -232,12 +232,39 @@ const RegisterForm = ({ onRegisterSuccess, onBack, onLogin }: RegisterFormProps)
               });
           }
         }
+
+        // Send admin notification for installer signup
+        try {
+          const { error: notificationError } = await supabase.functions.invoke('send-admin-new-installer', {
+            body: {
+              userId: authData.user.id,
+              name: formData.name,
+              email: formData.email,
+              phone: formData.phone,
+              company: formData.company
+            }
+          });
+
+          if (notificationError) {
+            console.error('Failed to send admin notification:', notificationError);
+          }
+        } catch (notificationError) {
+          console.error('Failed to send admin notification:', notificationError);
+        }
       }
 
-      toast({
-        title: "Account created!",
-        description: "Please check your email to confirm your account",
-      });
+      if (formData.role === 'installer') {
+        toast({
+          title: "Account created!",
+          description: "Your installer account is pending admin approval. You will receive an email once approved.",
+          variant: "default"
+        });
+      } else {
+        toast({
+          title: "Account created!",
+          description: "Please check your email to confirm your account",
+        });
+      }
       onRegisterSuccess();
       
     } catch (error) {
@@ -294,13 +321,13 @@ const RegisterForm = ({ onRegisterSuccess, onBack, onLogin }: RegisterFormProps)
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="role">User Type</Label>
+              <Label htmlFor="role">Account Type</Label>
               <Select 
                 value={formData.role} 
                 onValueChange={(value: UserRole) => setFormData(prev => ({ ...prev, role: value }))}
               >
                 <SelectTrigger className="border-gray-200 focus:border-orange-400">
-                  <SelectValue placeholder="Select your role" />
+                  <SelectValue placeholder="Select your account type" />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="agent">🏠 Real Estate Agent</SelectItem>

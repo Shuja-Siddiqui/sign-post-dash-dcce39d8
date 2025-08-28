@@ -7,7 +7,7 @@ export type Json =
   | Json[]
 
 export type Database = {
-  // Allows to automatically instanciate createClient with right options
+  // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
     PostgrestVersion: "12.2.12 (cd3cf9e)"
@@ -145,48 +145,6 @@ export type Database = {
           },
         ]
       }
-      agent_subscriptions: {
-        Row: {
-          agent_id: string
-          amount: number
-          created_at: string
-          currency: string
-          id: string
-          status: string
-          stripe_customer_id: string | null
-          stripe_subscription_id: string | null
-          subscription_end: string
-          subscription_start: string
-          updated_at: string
-        }
-        Insert: {
-          agent_id: string
-          amount?: number
-          created_at?: string
-          currency?: string
-          id?: string
-          status?: string
-          stripe_customer_id?: string | null
-          stripe_subscription_id?: string | null
-          subscription_end?: string
-          subscription_start?: string
-          updated_at?: string
-        }
-        Update: {
-          agent_id?: string
-          amount?: number
-          created_at?: string
-          currency?: string
-          id?: string
-          status?: string
-          stripe_customer_id?: string | null
-          stripe_subscription_id?: string | null
-          subscription_end?: string
-          subscription_start?: string
-          updated_at?: string
-        }
-        Relationships: []
-      }
       available_jobs: {
         Row: {
           agent_company: string | null
@@ -256,6 +214,42 @@ export type Database = {
           status?: string
           territory_zip_codes?: string[] | null
           updated_at?: string
+        }
+        Relationships: []
+      }
+      connect_accounts: {
+        Row: {
+          account_type: string | null
+          created_at: string
+          details_submitted: boolean | null
+          id: string
+          onboarding_status: string | null
+          payouts_enabled: boolean | null
+          stripe_account_id: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          account_type?: string | null
+          created_at?: string
+          details_submitted?: boolean | null
+          id?: string
+          onboarding_status?: string | null
+          payouts_enabled?: boolean | null
+          stripe_account_id?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          account_type?: string | null
+          created_at?: string
+          details_submitted?: boolean | null
+          id?: string
+          onboarding_status?: string | null
+          payouts_enabled?: boolean | null
+          stripe_account_id?: string | null
+          updated_at?: string
+          user_id?: string
         }
         Relationships: []
       }
@@ -354,6 +348,42 @@ export type Database = {
           },
         ]
       }
+      job_rate_schedules: {
+        Row: {
+          created_at: string
+          created_by: string
+          effective_from: string
+          id: string
+          installation_rate: number
+          removal_rate: number
+          updated_at: string
+          urgent_installation_rate: number
+          urgent_removal_rate: number
+        }
+        Insert: {
+          created_at?: string
+          created_by: string
+          effective_from?: string
+          id?: string
+          installation_rate: number
+          removal_rate: number
+          updated_at?: string
+          urgent_installation_rate?: number
+          urgent_removal_rate?: number
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          effective_from?: string
+          id?: string
+          installation_rate?: number
+          removal_rate?: number
+          updated_at?: string
+          urgent_installation_rate?: number
+          urgent_removal_rate?: number
+        }
+        Relationships: []
+      }
       notifications: {
         Row: {
           created_at: string
@@ -396,56 +426,41 @@ export type Database = {
         }
         Relationships: []
       }
-      payments: {
+      payouts: {
         Row: {
+          amount: number
           created_at: string
-          created_by: string
+          created_by: string | null
+          currency: string
           id: string
           installer_id: string
-          job_count: number
-          notes: string | null
-          payment_date: string
-          total_amount: number
+          status: string
+          stripe_transfer_id: string | null
           updated_at: string
         }
         Insert: {
+          amount: number
           created_at?: string
-          created_by: string
+          created_by?: string | null
+          currency?: string
           id?: string
           installer_id: string
-          job_count: number
-          notes?: string | null
-          payment_date?: string
-          total_amount: number
+          status?: string
+          stripe_transfer_id?: string | null
           updated_at?: string
         }
         Update: {
+          amount?: number
           created_at?: string
-          created_by?: string
+          created_by?: string | null
+          currency?: string
           id?: string
           installer_id?: string
-          job_count?: number
-          notes?: string | null
-          payment_date?: string
-          total_amount?: number
+          status?: string
+          stripe_transfer_id?: string | null
           updated_at?: string
         }
-        Relationships: [
-          {
-            foreignKeyName: "payments_created_by_fkey"
-            columns: ["created_by"]
-            isOneToOne: false
-            referencedRelation: "profiles"
-            referencedColumns: ["user_id"]
-          },
-          {
-            foreignKeyName: "payments_installer_id_fkey"
-            columns: ["installer_id"]
-            isOneToOne: false
-            referencedRelation: "profiles"
-            referencedColumns: ["user_id"]
-          },
-        ]
+        Relationships: []
       }
       profiles: {
         Row: {
@@ -537,6 +552,77 @@ export type Database = {
         }
         Relationships: []
       }
+      stripe_customers: {
+        Row: {
+          created_at: string
+          email: string | null
+          id: string
+          stripe_customer_id: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          email?: string | null
+          id?: string
+          stripe_customer_id?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          email?: string | null
+          id?: string
+          stripe_customer_id?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      subscription_records: {
+        Row: {
+          agent_id: string
+          created_at: string
+          current_period_end: string | null
+          id: string
+          price_id: string | null
+          status: string | null
+          stripe_customer_id: string | null
+          stripe_subscription_id: string | null
+          updated_at: string
+        }
+        Insert: {
+          agent_id: string
+          created_at?: string
+          current_period_end?: string | null
+          id?: string
+          price_id?: string | null
+          status?: string | null
+          stripe_customer_id?: string | null
+          stripe_subscription_id?: string | null
+          updated_at?: string
+        }
+        Update: {
+          agent_id?: string
+          created_at?: string
+          current_period_end?: string | null
+          id?: string
+          price_id?: string | null
+          status?: string | null
+          stripe_customer_id?: string | null
+          stripe_subscription_id?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "subscription_records_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["user_id"]
+          },
+        ]
+      }
       territories: {
         Row: {
           boundary_confidence: string | null
@@ -604,6 +690,48 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      transaction_ledger: {
+        Row: {
+          amount: number
+          counterparty_user_id: string | null
+          created_at: string
+          currency: string
+          description: string | null
+          direction: string
+          id: string
+          reference_id: string | null
+          reference_type: string | null
+          type: string
+          user_id: string
+        }
+        Insert: {
+          amount: number
+          counterparty_user_id?: string | null
+          created_at?: string
+          currency?: string
+          description?: string | null
+          direction: string
+          id?: string
+          reference_id?: string | null
+          reference_type?: string | null
+          type: string
+          user_id: string
+        }
+        Update: {
+          amount?: number
+          counterparty_user_id?: string | null
+          created_at?: string
+          currency?: string
+          description?: string | null
+          direction?: string
+          id?: string
+          reference_id?: string | null
+          reference_type?: string | null
+          type?: string
+          user_id?: string
+        }
+        Relationships: []
       }
       us_counties: {
         Row: {
@@ -679,8 +807,8 @@ export type Database = {
       admin_assign_installer_territory: {
         Args: {
           p_installer_id: string
-          p_territory_id: string
           p_is_primary?: boolean
+          p_territory_id: string
         }
         Returns: string
       }
@@ -702,10 +830,10 @@ export type Database = {
       }
       assign_zip_to_quadrant: {
         Args: {
-          zip_lat: number
-          zip_lng: number
           county_lat: number
           county_lng: number
+          zip_lat: number
+          zip_lng: number
         }
         Returns: string
       }
@@ -723,34 +851,59 @@ export type Database = {
       }
       create_notification: {
         Args: {
-          p_user_id: string
-          p_type: string
-          p_title: string
-          p_message: string
           p_data?: Json
+          p_message: string
           p_reference_id?: string
           p_reference_type?: string
+          p_title: string
+          p_type: string
+          p_user_id: string
         }
         Returns: string
+      }
+      get_active_premium_agents_count: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
+      get_admin_overview_stats: {
+        Args: { monthly_price?: number }
+        Returns: {
+          active_premium_agents: number
+          monthly_balance: number
+          monthly_jobs_revenue: number
+          monthly_subscription_revenue: number
+          total_balance: number
+          total_jobs_revenue: number
+          total_subscription_revenue: number
+        }[]
       }
       get_all_installer_status: {
         Args: Record<PropertyKey, never>
         Returns: {
+          current_overdue_count: number
+          installer_company: string
           installer_id: string
           installer_name: string
-          installer_company: string
-          current_overdue_count: number
-          total_pending_count: number
           performance_percentage: number
+          total_pending_count: number
         }[]
       }
       get_boundary_stats: {
         Args: Record<PropertyKey, never>
         Returns: {
-          source: string
           confidence: string
           count: number
           latest_fetch: string
+          source: string
+        }[]
+      }
+      get_current_job_rates: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          installation_rate: number
+          removal_rate: number
+          urgent_installation_rate: number
+          urgent_removal_rate: number
         }[]
       }
       get_current_user_role: {
@@ -764,54 +917,54 @@ export type Database = {
       get_installer_available_jobs: {
         Args: { installer_user_id: string; min_payment?: number }
         Returns: {
-          id: string
-          property_address: string
+          agent_company: string
+          agent_name: string
+          coordinates: Json
+          created_at: string
+          deadline: string
           estimated_time: number
+          id: string
+          number_of_posts: number
+          order_type: string
           payment_amount: number
           priority: string
-          sign_type: string
-          coordinates: Json
-          agent_name: string
-          agent_company: string
-          deadline: string
-          order_type: string
-          special_instructions: string
-          number_of_posts: number
-          sign_placements: Json
-          territory_zip_codes: string[]
-          created_at: string
-          updated_at: string
+          property_address: string
           riders: Json
+          sign_placements: Json
+          sign_type: string
+          special_instructions: string
+          territory_zip_codes: string[]
+          updated_at: string
         }[]
       }
       get_installer_dashboard_stats: {
         Args: { installer_user_id: string }
         Returns: {
           todays_jobs: number
-          upcoming_jobs: number
-          weekly_earnings: number
           total_distance: number
           total_jobs_this_month: number
+          upcoming_jobs: number
+          weekly_earnings: number
         }[]
       }
       get_installer_overall_performance: {
         Args: { installer_user_id: string }
         Returns: {
-          response_time_score: number
-          reliability_index: number
-          territory_coverage: number
           overall_score: number
+          reliability_index: number
+          response_time_score: number
+          territory_coverage: number
           trend_direction: string
         }[]
       }
       get_installer_performance_metrics: {
         Args: { installer_user_id: string }
         Returns: {
-          total_jobs: number
-          jobs_scheduled_within_5min: number
           average_scheduling_time_minutes: number
           current_overdue_count: number
+          jobs_scheduled_within_5min: number
           performance_percentage: number
+          total_jobs: number
         }[]
       }
       get_installer_reliability_index: {
@@ -829,15 +982,19 @@ export type Database = {
       get_installer_tier_suggestions: {
         Args: Record<PropertyKey, never>
         Returns: {
+          current_overdue_count: number
+          current_tier: string
           installer_id: string
           installer_name: string
-          current_tier: string
-          suggested_tier: string
-          reason: string
           performance_percentage: number
+          reason: string
+          suggested_tier: string
           total_jobs: number
-          current_overdue_count: number
         }[]
+      }
+      get_jobs_net_revenue: {
+        Args: { for_current_month?: boolean }
+        Returns: number
       }
       get_original_installer_for_property: {
         Args: { p_property_address: string; p_sign_type: string }
@@ -846,31 +1003,35 @@ export type Database = {
       get_overdue_unscheduled_jobs: {
         Args: { installer_user_id: string }
         Returns: {
+          accepted_at: string
           job_id: string
+          minutes_since_assignment: number
+          priority: string
           property_address: string
           sign_type: string
-          priority: string
-          minutes_since_assignment: number
-          accepted_at: string
         }[]
       }
+      get_subscription_revenue: {
+        Args: { for_current_month?: boolean; monthly_price?: number }
+        Returns: number
+      }
       get_user_notifications: {
-        Args: { p_user_id: string; p_limit?: number }
+        Args: { p_limit?: number; p_user_id: string }
         Returns: {
-          id: string
-          type: string
-          title: string
-          message: string
+          created_at: string
           data: Json
+          id: string
+          message: string
           read: boolean
           reference_id: string
           reference_type: string
-          created_at: string
+          title: string
+          type: string
           unread_count: number
         }[]
       }
       installer_assign_own_territory: {
-        Args: { p_territory_id: string; p_is_primary?: boolean }
+        Args: { p_is_primary?: boolean; p_territory_id: string }
         Returns: string
       }
       installer_manage_custom_territory: {
