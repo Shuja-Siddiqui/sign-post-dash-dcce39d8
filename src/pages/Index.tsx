@@ -10,6 +10,7 @@ import { createDemoUsers } from "@/utils/createDemoUsers";
 import PWAInstallButton from "@/components/PWAInstallButton";
 
 const Index = () => {
+  console.log("test");
   const [currentView, setCurrentView] = useState<"landing" | "login" | "register">("landing");
   const { user, profile, loading, signOut } = useAuth();
 
